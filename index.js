@@ -73,6 +73,7 @@ module.exports = class CursorArtTools extends Plugin {
     }
 
     async onLayoutReady() {
+        this._syncSideDockMinimumWidth?.();
         this._editorFeatures?.onLayoutReady?.();
     }
 
@@ -143,9 +144,11 @@ module.exports = class CursorArtTools extends Plugin {
             };
 
             const syncLayoutFeaturesToTheme = () => {
+                const themeOn = isCursorArtTheme();
                 applyAdaptiveTopbar();
                 applyHiddenDockTypes();
-                if (isCursorArtTheme() && config.dockInContent !== false) {
+                syncSideDockMinimumWidth(themeOn);
+                if (themeOn && config.dockInContent !== false) {
                     layoutFeaturesOn = true;
                     mountAllDocks();
                     return true;
@@ -513,6 +516,58 @@ module.exports = class CursorArtTools extends Plugin {
 
             const getDock = (layoutKey) => window.siyuan?.layout?.[layoutKey];
 
+            const sideDockMinimumWidth = 160;
+            const restoreDockMinimumSizes = new Map();
+            const initializedSideDocks = new WeakSet();
+
+            const syncSideDockMinimumWidth = (themeOn) => {
+                const docks = themeOn ? sides.map(({layoutKey}) => getDock(layoutKey)) : [];
+                for (const [dock, restore] of restoreDockMinimumSizes) {
+                    if (!docks.includes(dock)) {
+                        restore();
+                        restoreDockMinimumSizes.delete(dock);
+                    }
+                }
+                for (const dock of docks) {
+                    const original = dock?.getResponsiveMinimumSize;
+                    if (typeof original !== "function" || restoreDockMinimumSizes.has(dock)) {
+                        continue;
+                    }
+                    const ownMethod = Object.getOwnPropertyDescriptor(dock, "getResponsiveMinimumSize");
+                    // 拖动、切换工具和响应式布局都使用同一个侧栏宽度下限。
+                    const compactMinimum = function () {
+                        return Math.min(original.call(this), sideDockMinimumWidth);
+                    };
+                    dock.getResponsiveMinimumSize = compactMinimum;
+                    if (!initializedSideDocks.has(dock)) {
+                        initializedSideDocks.add(dock);
+                        const nativeMinimum = original.call(dock);
+                        const savedSize = dock.layout.size;
+                        const savedWidth = Number.parseFloat(savedSize);
+                        if (savedSize?.endsWith("px") && savedWidth >= sideDockMinimumWidth &&
+                            savedWidth < nativeMinimum && dock.isPanelVisible?.() &&
+                            dock.getResponsivePreferredSize?.() === nativeMinimum) {
+                            // 思源可能在插件启动前已将保存的宽度抬高到原生下限。
+                            dock.layout.element.style.width = savedSize;
+                        }
+                    }
+                    restoreDockMinimumSizes.set(dock, () => {
+                        if (dock.getResponsiveMinimumSize !== compactMinimum) {
+                            return;
+                        }
+                        if (ownMethod) {
+                            Object.defineProperty(dock, "getResponsiveMinimumSize", ownMethod);
+                        } else {
+                            delete dock.getResponsiveMinimumSize;
+                        }
+                    });
+                }
+            };
+
+            if (pluginHost) {
+                pluginHost._syncSideDockMinimumWidth = () => syncSideDockMinimumWidth(isCursorArtTheme());
+            }
+
             const isHiddenType = (type) => config.hiddenDockTypes.includes(type);
 
             const isPanelOpen = (dock) => {
@@ -562,8 +617,14 @@ module.exports = class CursorArtTools extends Plugin {
                 if (!dock) {
                     return;
                 }
+                const active = getActiveType(dock);
+                if (isCursorArtTheme() && active && !isHiddenType(active) && !dock.isFloating?.() &&
+                    typeof dock.togglePanel === "function" && typeof dock.isPanelVisible === "function") {
+                    // 整栏显隐保留当前面板和宽度，重新选择工具会按工具的默认尺寸打开。
+                    dock.togglePanel(!dock.isPanelVisible());
+                    return;
+                }
                 if (isPanelOpen(dock)) {
-                    const active = getActiveType(dock);
                     const type = active || lastType[layoutKey] || fallbackType;
                     if (active) {
                         lastType[layoutKey] = active;
@@ -1625,9 +1686,9 @@ html.starter-custom-doc-ref .protyle-wysiwyg [data-node-id] span[data-type~="blo
 
             const mountToggles = () => {
                 const toolbar = document.getElementById("toolbar");
-                const barWorkspace = document.getElementById("barWorkspace");
+                const mainMenu = document.getElementById("barMainMenu") ?? document.getElementById("barWorkspace");
                 const windowControls = document.getElementById("windowControls");
-                if (!toolbar || !barWorkspace || !windowControls) {
+                if (!toolbar || !mainMenu || !windowControls) {
                     return false;
                 }
                 if (document.getElementById(TOGGLE_LEFT_ID) && document.getElementById(TOGGLE_RIGHT_ID)) {
@@ -1679,9 +1740,9 @@ html.starter-custom-doc-ref .protyle-wysiwyg [data-node-id] span[data-type~="blo
                     return btn;
                 };
 
-                // 左栏：紧挨「思源」标题（#barWorkspace）之后
+                // 左栏：紧挨桌面主菜单之后
                 const leftBtn = mkBtn(TOGGLE_LEFT_ID, "leftDock", "iconPanelLeft", "显示/隐藏左侧栏");
-                barWorkspace.insertAdjacentElement("afterend", leftBtn);
+                mainMenu.insertAdjacentElement("afterend", leftBtn);
 
                 // 右栏：最小化等窗口按钮（#windowControls）左侧
                 const rightBtn = mkBtn(TOGGLE_RIGHT_ID, "rightDock", "iconPanelRight", "显示/隐藏右侧栏");
@@ -5225,6 +5286,7 @@ html.starter-custom-doc-ref .protyle-wysiwyg [data-node-id] span[data-type~="blo
                 document.removeEventListener("click", rememberDockClick, true);
                 document.removeEventListener("click", suppressActiveDockCollapse, false);
                 stopThemeWatch();
+                syncSideDockMinimumWidth(false);
                 layoutFeaturesOn = false;
                 document.documentElement.classList.remove(
                     "starter-adaptive-topbar",
@@ -5253,6 +5315,7 @@ html.starter-custom-doc-ref .protyle-wysiwyg [data-node-id] span[data-type~="blo
                 if (pluginHost) {
                     pluginHost._unpinSidebarLists = null;
                     pluginHost._focusOfficialTreeDoc = null;
+                    pluginHost._syncSideDockMinimumWidth = null;
                     uninstallEditorFeatures(pluginHost);
                 }
             };

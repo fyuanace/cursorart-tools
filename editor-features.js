@@ -3874,25 +3874,23 @@ function ensureDocActionBreadcrumbButtons(plugin, protyle) {
         return;
     }
     removeRetiredBreadcrumbButtons(root);
-    const lockBtn = root.querySelector('[data-type="readonly"]');
-    let insertBefore = lockBtn;
-    BREADCRUMB_DOC_ACTIONS.forEach((action) => {
-        let btn = root.querySelector(`[data-type="${action.type}"]`);
+    const actionBar = root.querySelector(":scope > .protyle-breadcrumb__actions") ?? root;
+    let nextButton = actionBar.querySelector(':scope > [data-type="readonly"]');
+    for (let i = BREADCRUMB_DOC_ACTIONS.length - 1; i >= 0; i -= 1) {
+        const action = BREADCRUMB_DOC_ACTIONS[i];
+        const selector = `:scope > [data-type="${action.type}"]`;
+        let btn = actionBar.querySelector(selector) ?? root.querySelector(selector);
         if (!btn) {
             btn = document.createElement("button");
             btn.type = "button";
             btn.className = "block__icon fn__flex-center ariaLabel";
             btn.setAttribute("data-type", action.type);
-            btn.innerHTML = `<svg><use xlink:href="${action.iconHref}"></use></svg>`;
-            if (insertBefore) {
-                root.insertBefore(btn, insertBefore);
-            } else {
-                root.appendChild(btn);
-            }
         }
-        const bound = bindDocActionBreadcrumbButton(plugin, btn, action);
-        insertBefore = bound.nextElementSibling;
-    });
+        if (btn.parentElement !== actionBar || btn.nextElementSibling !== nextButton) {
+            actionBar.insertBefore(btn, nextButton);
+        }
+        nextButton = bindDocActionBreadcrumbButton(plugin, btn, action);
+    }
 }
 
 function patchDocActionBreadcrumbButtons(plugin) {

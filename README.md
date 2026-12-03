@@ -1,6 +1,6 @@
 # cursor极简
 
-Currently matched versions: theme **v2.0.15**, plugin **v1.2.14**.
+Currently matched versions: theme **v2.0.16**, plugin **v1.2.15**.
 
 **Inspired by Cursor and Notion: a clean, modern layout and interaction. Adds CJK-Latin spacing, image optimization, favorites, and other highly requested features. Please install the cursor极简 theme and the cursor极简工具 plugin together.**
 
@@ -127,6 +127,12 @@ If this theme or plugin helps you, please visit the [support page](https://siyua
 
 ### Theme cursor极简
 
+#### v2.0.16
+
+- Size document tabs to their titles up to 184 px, truncate long titles with an ellipsis, and use short dividers between tabs.
+- Widen the drag targets on both sides of the editor and highlight the dividers on hover.
+- Restore the theme’s hidden native lock button with the SiYuan 3.8.12 breadcrumb layout.
+
 #### v2.0.15
 
 - Restore both dock bars and sidebar content in SiYuan 3.8.10 and align the Windows caption buttons.
@@ -166,11 +172,13 @@ If this theme or plugin helps you, please visit the [support page](https://siyua
 
 - Breadcrumb fills leftover width; middle levels collapse to `...` when tight; hover shows the path up to that level
 
-#### v2.0.6
-
-- Four-region layout CSS applies by default, even if the plugin has not loaded
-
 ### Plugin cursor极简工具
+
+#### v1.2.15
+
+- Restore the sidebar toggles with the SiYuan 3.8.12 desktop main menu.
+- Fix an error when adding breadcrumb action buttons during document load.
+- With the cursor theme, resize sidebars down to 160 px and keep their width when switching tools or reopening.
 
 #### v1.2.14
 
@@ -215,8 +223,3 @@ If this theme or plugin helps you, please visit the [support page](https://siyua
 #### v1.2.6
 
 - Added a Support the author section
-
-#### v1.2.5
-
-- Shares the same intro as the theme, with feature screenshots
-- Marketplace blurb now cites Cursor / Notion and asks to use the theme and plugin together
